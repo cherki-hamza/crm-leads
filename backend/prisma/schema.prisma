@@ -1,0 +1,163 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id          String   @id @default(uuid())
+  email       String   @unique
+  password    String
+  rawPassword String?
+  firstName   String
+  lastName    String
+  phone       String?
+  role      String   @default("SALESPERSON") // SUPER_ADMIN | SALESPERSON
+  avatar    String?
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  assignedLeads    Lead[]         @relation("AssignedTo")
+  createdLeads     Lead[]         @relation("CreatedBy")
+  assignmentsGiven Assignment[]   @relation("AssignedBy")
+  assignmentsReceived Assignment[] @relation("AssignedToUser")
+  activities       Activity[]
+  tasks            Task[]
+  notes            Note[]
+  quotations       Quotation[]
+  notifications    Notification[]
+
+  @@map("users")
+}
+
+model Lead {
+  id           String    @id @default(uuid())
+  customerName String
+  phone        String
+  email        String?
+  projectType  String?
+  location     String?
+  budget       Float?
+  source       String    @default("OTHER")
+  inquiryDate  DateTime  @default(now())
+  status       String    @default("NEW") // NEW, CONTACTED, FOLLOW_UP, QUOTATION_SENT, NEGOTIATION, CONVERTED, LOST
+  lostReason   String?   // price_too_high, no_response, competitor, not_interested, other
+  lostNote     String?
+  languages    String[]  @default([]) // e.g., ["English", "Arabic"]
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  assignedToId String?
+  assignedTo   User?   @relation("AssignedTo", fields: [assignedToId], references: [id])
+  createdById  String?
+  createdBy    User?   @relation("CreatedBy", fields: [createdById], references: [id])
+
+  assignments Assignment[]
+  activities  Activity[]
+  tasks       Task[]
+  notes       Note[]
+  quotations  Quotation[]
+
+  @@map("leads")
+}
+
+model Assignment {
+  id              String   @id @default(uuid())
+  status          String   @default("pending") // pending, accepted, rejected
+  rejectionReason String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  leadId       String
+  lead         Lead @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  assignedToId String
+  assignedTo   User @relation("AssignedToUser", fields: [assignedToId], references: [id])
+  assignedById String
+  assignedBy   User @relation("AssignedBy", fields: [assignedById], references: [id])
+
+  @@map("assignments")
+}
+
+model Quotation {
+  id        String   @id @default(uuid())
+  fileName  String
+  fileUrl   String
+  notes     String?
+  createdAt DateTime @default(now())
+
+  leadId       String
+  lead         Lead  @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  uploadedById String
+  uploadedBy   User  @relation(fields: [uploadedById], references: [id])
+  linkedNotes  Note[]
+
+  @@map("quotations")
+}
+
+model Task {
+  id          String    @id @default(uuid())
+  title       String
+  description String?
+  dueDate     DateTime?
+  status      String    @default("pending") // pending, completed
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  leadId       String
+  lead         Lead @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  assignedToId String
+  assignedTo   User @relation(fields: [assignedToId], references: [id])
+
+  @@map("tasks")
+}
+
+model Note {
+  id        String   @id @default(uuid())
+  content   String
+  createdAt DateTime @default(now())
+
+  leadId      String
+  lead        Lead  @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  createdById String
+  createdBy   User  @relation(fields: [createdById], references: [id])
+
+  quotationId String?
+  quotation   Quotation? @relation(fields: [quotationId], references: [id])
+
+  @@map("notes")
+}
+
+model Activity {
+  id          String   @id @default(uuid())
+  type        String   // CREATED, STATUS_CHANGE, ASSIGNMENT, NOTE, CALL, TASK, QUOTATION, FILE_UPLOAD
+  title       String
+  description String?
+  metadata    String?  // JSON string for extra data
+  createdAt   DateTime @default(now())
+
+  leadId String?
+  lead   Lead?  @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  userId String?
+  user   User?  @relation(fields: [userId], references: [id])
+
+  @@map("activities")
+}
+
+model Notification {
+  id         String   @id @default(uuid())
+  title      String
+  message    String
+  type       String   // ASSIGNMENT, ASSIGNMENT_UPDATE, STATUS_CHANGE, QUOTATION, TASK
+  readStatus Boolean  @default(false)
+  leadId     String?
+  createdAt  DateTime @default(now())
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id])
+
+  @@map("notifications")
+}
